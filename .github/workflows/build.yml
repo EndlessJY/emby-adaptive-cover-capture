@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Publish
+        run: dotnet publish -c Release -o dist
+
+      - name: Package plugin
+        run: |
+          VERSION=$(grep -m1 '<AssemblyVersion>' AdaptiveCoverCapture.csproj | sed -E 's/.*<AssemblyVersion>([^<]+)<.*/\1/')
+          mkdir -p "release/AdaptiveCoverCapture-v${VERSION}"
+          cp dist/AdaptiveCoverCapture.dll "release/AdaptiveCoverCapture-v${VERSION}/"
+          cp README.md "release/AdaptiveCoverCapture-v${VERSION}/README.md"
+          cat > "release/AdaptiveCoverCapture-v${VERSION}/INSTALL.md" <<EOF
+          Emby 自适应封面补全 v${VERSION}
+
+          安装步骤：
+          1. 将 AdaptiveCoverCapture.dll 复制到 Emby 插件目录。
+          2. 重启 Emby。
+          3. 进入 Emby 后台 -> 插件 -> 自适应封面补全，按需配置。
+          4. 进入 Emby 后台 -> 计划任务，执行「自适应补全视频封面」。
+          EOF
+          cd release
+          zip -qr "AdaptiveCoverCapture-v${VERSION}.zip" "AdaptiveCoverCapture-v${VERSION}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdaptiveCoverCapture
+          path: release/*.zip
